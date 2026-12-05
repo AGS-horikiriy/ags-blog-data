@@ -62,7 +62,7 @@ def load_word_counts():
     with open(WORD_COUNTS_FILE, 'r', encoding='utf-8') as f:
         content = f.read()
     # window.AGS_WORD_COUNTS = {...}; から JSON 部分を抽出
-    m = re.search(r'window\.AGS_WORD_COUNTS\s*=\s*(\{.*\})\s*;?\s*$', content, re.DOTALL)
+    m = re.search(r'(?:var\s+|window\.)AGS_WORD_COUNTS\s*=\s*(\{.*\})\s*;?\s*$', content, re.DOTALL)
     if not m:
         print("⚠️  word_counts.js のパースに失敗")
         return {}
@@ -200,11 +200,10 @@ def fetch_tonghop_posts():
             with urllib.request.urlopen(req, timeout=60) as res:
                 data = json.loads(res.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
-            body = e.read().decode("utf-8", errors="replace")
-            print("\n❌ HTTPエラー " + str(e.code) + ": " + body[:300])
+            print("\n❌ HTTPエラー " + str(e.code))
             sys.exit(1)
         except Exception as e:
-            print("\n❌ エラー: " + str(e))
+            print("\n❌ エラー: " + type(e).__name__)
             sys.exit(1)
 
         items = data.get("items", []) or []

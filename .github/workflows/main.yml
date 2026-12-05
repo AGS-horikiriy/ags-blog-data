@@ -6,6 +6,10 @@ on:
     - cron: '0 18 * * *'
   workflow_dispatch:  # 手動実行も可能
 
+concurrency:
+  group: ags-blog-data-daily-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
@@ -22,6 +26,7 @@ jobs:
           python-version: '3.12'
 
       - name: Run update script
+        id: words
         env:
           BLOGGER_API_KEY: ${{ secrets.BLOGGER_API_KEY }}
           BLOGGER_BLOG_ID: ${{ secrets.BLOGGER_BLOG_ID }}
@@ -42,7 +47,7 @@ jobs:
       - name: Check for changes
         id: check
         run: |
-          if [[ -n $(git status --porcelain word_counts.js view_counts.js) ]]; then
+          if [[ -n $(git status --porcelain word_counts.js character_counts.json view_counts.js) ]]; then
             echo "changed=true" >> $GITHUB_OUTPUT
           else
             echo "changed=false" >> $GITHUB_OUTPUT
@@ -53,15 +58,19 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add word_counts.js
+          git add word_counts.js character_counts.json
           git add view_counts.js 2>/dev/null || true
-          git commit -m "Auto update word counts ($(date +'%Y-%m-%d %H:%M ICT'))"
+          git commit -m "Auto update word counts ($(TZ=Asia/Ho_Chi_Minh date +'%Y-%m-%d %H:%M ICT'))"
           git push
 
       - name: Summary
+        if: always()
         run: |
-          if [[ "${{ steps.check.outputs.changed }}" == "true" ]]; then
-            echo "✅ 変更あり: word_counts.js / view_counts.js を更新しました" >> $GITHUB_STEP_SUMMARY
+          echo "📊 word counts: ${{ steps.words.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "${{ steps.check.outcome }}" != "success" ]]; then
+            echo "⚠️ 公開データの差分チェックは未完了" >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "${{ steps.check.outputs.changed }}" == "true" ]]; then
+            echo "✅ 変更あり: 公開集計ファイルの差分を反映しました" >> $GITHUB_STEP_SUMMARY
           else
             echo "ℹ️ 変更なし: スキップしました" >> $GITHUB_STEP_SUMMARY
           fi
